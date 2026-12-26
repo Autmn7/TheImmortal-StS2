@@ -18,9 +18,8 @@ public class PossessedByPhoenix : MokouModCard
 
     protected override async Task OnPlayMokou(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, 99);
-        var cards = await CardSelectCmd.FromHand(choiceContext, Owner, prefs,
-            null, this);
+        var prefs = new CardSelectorPrefs(SelectionScreenPrompt, 0, 999999999);
+        var cards = await CardSelectCmd.FromHand(choiceContext, Owner, prefs, null, this);
         foreach (var card in cards)
             await CardCmd.Exhaust(choiceContext, card);
         await Feather.CreateInHand(Owner, 10 - Owner.PlayerCombatState.Hand.Cards.Count, CombatState);

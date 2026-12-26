@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3 uid="uid://tsw2ilegxk1h"]
+[gd_scene load_steps=4 format=3 uid="uid://tsw2ilegxk1h"]
 
-[ext_resource type="Texture2D" uid="uid://bg2dqwcer1hie" path="res://MokouMod/images/charui/mokou_bg.png" id="2_agunh"]
+[ext_resource type="Texture2D" uid="uid://bg2dqwcer1hie" path="res://MokouMod/scenes/select/mokou_bg.png" id="2_agunh"]
+[ext_resource type="Texture2D" uid="uid://bu0wwhvg7c5u4" path="res://MokouMod/scenes/select/feather.png" id="2_w61pt"]
+[ext_resource type="Texture2D" uid="uid://bgg0ic7wiaqsh" path="res://MokouMod/scenes/select/ember.png" id="3_uaml4"]
 
 [node name="Control" type="Control"]
 layout_mode = 3
@@ -21,3 +23,42 @@ metadata/_edit_lock_ = true
 position = Vector2(1920, 1160)
 scale = Vector2(1.0008334, 1.0008334)
 texture = ExtResource("2_agunh")
+
+[node name="Feather" type="CPUParticles2D" parent="."]
+position = Vector2(1726, 1816)
+amount = 12
+texture = ExtResource("2_w61pt")
+lifetime = 6.0
+preprocess = 6.0
+local_coords = true
+emission_shape = 3
+emission_rect_extents = Vector2(1280, 3)
+direction = Vector2(-0.4, -1)
+spread = 8.0
+gravity = Vector2(0, -20)
+initial_velocity_min = 200.0
+initial_velocity_max = 300.0
+angular_velocity_min = -20.0
+angular_velocity_max = 20.0
+angle_max = 360.0
+scale_amount_min = 0.1
+scale_amount_max = 0.35
+
+[node name="Ember" type="CPUParticles2D" parent="."]
+position = Vector2(1726, 1816)
+texture = ExtResource("3_uaml4")
+lifetime = 6.0
+preprocess = 6.0
+local_coords = true
+emission_shape = 3
+emission_rect_extents = Vector2(1280, 3)
+direction = Vector2(-0.3, -1)
+spread = 8.0
+gravity = Vector2(0, -20)
+initial_velocity_min = 180.0
+initial_velocity_max = 270.0
+angular_velocity_min = -90.0
+angular_velocity_max = 90.0
+angle_max = 360.0
+scale_amount_min = 0.2
+scale_amount_max = 0.5

@@ -2,6 +2,7 @@ using System.Reflection;
 using Godot;
 using Godot.Bridge;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Commands.Builders;
@@ -13,6 +14,7 @@ using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MokouMod.MokouModCode.Cards;
@@ -337,7 +339,7 @@ public partial class MainFile : Node
             if (rawBurn <= 0)
                 return 0;
             var hpLoss = rawBurn;
-            if (creature.HasPower<FireProofPower>()) hpLoss = 1;
+            if (creature.HasPower<FireProofPower>() || creature.HasPower<IntangiblePower>()) hpLoss = 1;
             else if (creature.HasPower<PhoenixFormPower>() && hpLoss > 3) hpLoss = 3;
             if (creature.Player?.GetRelic<FiremanHelmet>() != null)
                 hpLoss = creature.CurrentHp - hpLoss < 1 ? creature.CurrentHp - 1 : hpLoss;
@@ -379,7 +381,7 @@ public partial class MainFile : Node
             if (rawBurn <= 0)
                 return 0;
             var hpLoss = rawBurn;
-            if (creature.HasPower<FireProofPower>()) hpLoss = 1;
+            if (creature.HasPower<FireProofPower>() || creature.HasPower<IntangiblePower>()) hpLoss = 1;
             else if (creature.HasPower<PhoenixFormPower>() && hpLoss > 3) hpLoss = 3;
             if (creature.Player?.GetRelic<FiremanHelmet>() != null)
                 hpLoss = creature.CurrentHp - hpLoss < 1 ? creature.CurrentHp - 1 : hpLoss;
@@ -403,4 +405,222 @@ public partial class MainFile : Node
             if (creature.CurrentHp <= 0 || creature.HpDisplay.IsInfinite()) burnBar.Visible = false;
         }
     }
+
+    [HarmonyPatch(typeof(NTransition), "FadeOut", typeof(float), typeof(string), typeof(CancellationToken?))]
+    internal static class MokouTransitionSpeedPatch
+    {
+        private const float Seconds = 1.8f; // total length; raise it to go slower
+
+        // __1 is FadeOut's second argument: the path of the transition material
+        private static void Prefix(ref float time, string __1)
+        {
+            if (__1 != null && __1.EndsWith("mokou_transition_mat.tres"))
+                time = Seconds;
+        }
+    }
+    
+
+
+// [HarmonyPatch]
+// public static class MokouTransitionDiagnosticsPatch
+// {
+//     private static readonly HashSet<ulong> LoggedMaterialIds = new();
+//
+//     static MokouTransitionDiagnosticsPatch()
+//     {
+//         Log.Info("[MokouDiag] MokouTransitionDiagnosticsPatch initialized.");
+//     }
+//
+//     public static IEnumerable<MethodBase> TargetMethods()
+//     {
+//         Assembly gameAssembly = typeof(ModManager).Assembly;
+//
+//         foreach (Type type in GetLoadableTypes(gameAssembly))
+//         {
+//             if (type.Namespace == null || !type.Namespace.StartsWith("MegaCrit.Sts2", StringComparison.Ordinal))
+//                 continue;
+//
+//             if (!type.Name.Contains("Transition", StringComparison.OrdinalIgnoreCase) &&
+//                 !type.Name.Contains("Embark", StringComparison.OrdinalIgnoreCase))
+//                 continue;
+//
+//             System.Reflection.MethodInfo[] methods;
+//             try
+//             {
+//                 methods = type.GetMethods(
+//                     BindingFlags.Instance | BindingFlags.Static |
+//                     BindingFlags.Public | BindingFlags.NonPublic |
+//                     BindingFlags.DeclaredOnly);
+//             }
+//             catch
+//             {
+//                 continue;
+//             }
+//
+//             foreach (System.Reflection.MethodInfo method in methods)
+//             {
+//                 if (method.IsAbstract || method.IsGenericMethodDefinition || method.ContainsGenericParameters)
+//                     continue;
+//
+//                 if (method.Name.Contains("Transition", StringComparison.OrdinalIgnoreCase) ||
+//                     method.Name.Contains("Embark", StringComparison.OrdinalIgnoreCase) ||
+//                     method.Name.Contains("Play", StringComparison.OrdinalIgnoreCase))
+//                 {
+//                     yield return method;
+//                 }
+//             }
+//         }
+//     }
+//
+//     private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
+//     {
+//         try
+//         {
+//             return assembly.GetTypes().Where(t => t != null);
+//         }
+//         catch (ReflectionTypeLoadException ex)
+//         {
+//             return ex.Types.Where(t => t != null)!;
+//         }
+//     }
+//
+//     public static void Postfix(object? __instance)
+//     {
+//         if (__instance is not Node node || !GodotObject.IsInstanceValid(node))
+//             return;
+//
+//         ShaderMaterial? mat = FindShaderMaterial(node);
+//         if (mat == null || !IsMokouMaterial(mat))
+//             return;
+//
+//         ulong id = mat.GetInstanceId();
+//         if (!LoggedMaterialIds.Add(id))
+//             return;
+//
+//         Viewport? viewport = node.GetViewport();
+//         Window? rootViewport = node.GetTree()?.Root;
+//
+//         string hierarchy = BuildParentChain(node);
+//         Vector2 globalScale = node is CanvasItem ci ? ci.GetGlobalTransform().Scale : Vector2.One;
+//         Rect2 globalRect = node is Control ctrl ? ctrl.GetGlobalRect() : new Rect2();
+//
+//         Log.Info(
+//             $"[MokouDiag] Node={node.Name} ({node.GetType().FullName}) | " +
+//             $"Hierarchy={hierarchy} | " +
+//             $"ControlRect={globalRect} | GlobalScale={globalScale} | " +
+//             $"ViewportSize={viewport?.GetVisibleRect().Size} | " +
+//             $"ViewportScale={viewport?.GetFinalTransform().Scale} | " +
+//             $"RootSize={rootViewport?.GetVisibleRect().Size} | " +
+//             $"ContentScaleMode={rootViewport?.ContentScaleMode} | " +
+//             $"ContentScaleAspect={rootViewport?.ContentScaleAspect} | " +
+//             $"MatThreshold={GetParam(mat, "threshold")} | " +
+//             $"MatTearWidth={GetParam(mat, "tear_width")}"
+//         );
+//     }
+//
+//     private static ShaderMaterial? FindShaderMaterial(Node root)
+//     {
+//         if (root is CanvasItem ci && ci.Material is ShaderMaterial sm)
+//             return sm;
+//
+//         foreach (Node child in root.GetChildren())
+//         {
+//             ShaderMaterial? found = FindShaderMaterial(child);
+//             if (found != null)
+//                 return found;
+//         }
+//
+//         return null;
+//     }
+//
+//     private static bool IsMokouMaterial(ShaderMaterial mat)
+//     {
+//         if (!string.IsNullOrEmpty(mat.ResourcePath) &&
+//             mat.ResourcePath.Contains("mokou", StringComparison.OrdinalIgnoreCase))
+//             return true;
+//
+//         string? code = mat.Shader?.Code;
+//         return code != null && code.Contains("tear_angle", StringComparison.Ordinal);
+//     }
+//
+//     private static string BuildParentChain(Node node)
+//     {
+//         var parts = new List<string>();
+//         Node? cur = node;
+//         int depth = 0;
+//
+//         while (cur != null && depth < 8)
+//         {
+//             string extra = cur is SubViewport sv ? $"[SV:{sv.Size}]"
+//                 : cur is CanvasLayer cl ? $"[Layer:{cl.Layer}]"
+//                 : cur is Control c ? $"[Ctrl:{c.Size.X:0}x{c.Size.Y:0}]"
+//                 : "";
+//             parts.Add($"{cur.Name}{extra}");
+//             cur = cur.GetParent();
+//             depth++;
+//         }
+//
+//         parts.Reverse();
+//         return string.Join(" -> ", parts);
+//     }
+//
+//     private static string GetParam(ShaderMaterial mat, string name)
+//     {
+//         try
+//         {
+//             return mat.GetShaderParameter(name).ToString();
+//         }
+//         catch
+//         {
+//             return "<err>";
+//         }
+//     }
+// }
+
+// [HarmonyPatch(typeof(NTransition), nameof(NTransition.FadeOut))]
+// public static class MokouNTransitionFadeOutPatch
+// {
+//     private static Shader? _debugShader;
+//
+//     public static void Prefix(NTransition __instance, ref float time, ref string transitionPath)
+//     {
+//         if (!transitionPath.Contains("mokou", StringComparison.OrdinalIgnoreCase))
+//             return;
+//
+//         if (PreloadManager.Cache.GetMaterial(transitionPath) is not ShaderMaterial cachedMat)
+//             return;
+//
+//         _debugShader ??= new Shader
+//         {
+//             Code = @"
+// shader_type canvas_item;
+// uniform float threshold : hint_range(0,1);
+// void fragment() {
+//     COLOR = vec4(vec3(threshold), 1.0);
+// }"
+//         };
+//
+//         cachedMat.Shader = _debugShader;
+//         Log.Info($"[MokouDebugShader] Swapped shader on '{transitionPath}' rectSize={__instance.Size}");
+//     }
+// }
+
+// [HarmonyPatch(typeof(NTransition), nameof(NTransition.FadeOut))]
+// public static class MokouNTransitionFadeOutPatch2
+// {
+//     public static void Prefix(NTransition __instance, ref float time, ref string transitionPath)
+//     {
+//         Log.Info($"[MokouNTransition] FadeOut path='{transitionPath}' time={time} rectSize={__instance.Size} mat='{__instance.Material?.ResourcePath}'");
+//
+//         if (transitionPath.Contains("mokou", System.StringComparison.OrdinalIgnoreCase) &&
+//             __instance.Material is ShaderMaterial sm)
+//         {
+//             sm.SetShaderParameter("rect_size_px", __instance.Size);
+//         }
+//         
+//         var grad = __instance.GetNodeOrNull<Control>("GradientTransition");
+//         var simple = __instance.GetNodeOrNull<Control>("SimpleTransition");
+//         Log.Info($"[MokouChildren] gradVis={grad?.Visible} gradMat={grad?.Material?.ResourcePath} simpleVis={simple?.Visible} simpleMat={simple?.Material?.ResourcePath}");
+//     }
+// }
 }

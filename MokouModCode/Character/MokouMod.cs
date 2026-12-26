@@ -100,11 +100,16 @@ public class MokouMod : PlaceholderCharacterModel
         }
     }
 
-    public override string CustomVisualPath => "visual/character_visual_mokou.tscn".ScenePath();
     public override string CustomCharacterSelectBg => "select/character_select_bg_mokou.tscn".ScenePath();
+    public override string CharacterSelectSfx => "char_select.wav".SoundEffectPath();
+    public override string CustomCharacterSelectTransitionPath => "select\\mokou_transition_mat.tres".ScenePath();
+    public override string CharacterTransitionSfx => "char_select.wav".SoundEffectPath();
+    
+    public override string CustomVisualPath => "visual/character_visual_mokou.tscn".ScenePath();
     public override string CustomEnergyCounterPath => "energy/energy_counter_mokou.tscn".ScenePath();
     public override string CustomRestSiteAnimPath => "rest/rest_site_mokou.tscn".ScenePath();
     public override string CustomMerchantAnimPath => "merchant/merchant_mokou.tscn".ScenePath();
+    public override string CustomTrailPath => "card_trail/card_trail_mokou.tscn".ScenePath();
 
     public override string CustomIconTexturePath => "character_icon_mokou.png".CharacterUiPath();
     public override string CustomIconOutlineTexturePath => "character_icon_outline_mokou.png".CharacterUiPath();
@@ -117,13 +122,9 @@ public class MokouMod : PlaceholderCharacterModel
     public override string CustomArmPaperTexturePath => "mokou_paper.png".CharacterUiPath();
     public override string CustomArmScissorsTexturePath => "mokou_scissors.png".CharacterUiPath();
 
-    public override string CustomCharacterSelectTransitionPath => "res://materials/transitions/ironclad_transition_mat.tres";
-
     //public override string CustomAttackSfx => null;
     //public override string CustomCastSfx => null;
     //public override string CustomDeathSfx => null;
-    public override string CharacterSelectSfx => "char_select.wav".SoundEffectPath();
-    public override string CharacterTransitionSfx => "event:/sfx/ui/wipe_ironclad";
 
     public override RelicIconData CustomYummyCookie => new("yummy_cookie_mokou.png".BigRelicImagePath(), "yummy_cookie_mokou.png".RelicImagePath(), "relic_outline.png".RelicImagePath());
 

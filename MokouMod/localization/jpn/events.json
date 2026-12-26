@@ -16,6 +16,7 @@
   "MOKOUMOD-THE_MEDICINE_SELLER.pages.INITIAL.options.BUY_CASE.description": "[red]{BuyCaseCost}[/red][gold]ゴールド[/gold]支払う。[blue]{PotionSlots}[/blue]のポーションスロットを得る。",
   "MOKOUMOD-THE_MEDICINE_SELLER.pages.ACCEPT_ELIXIR.description": "「これは、私の師匠の特製の霊薬なんです。売り物ではあるんですが、ここじゃちっとも売れないでしょうから。どうぞ、お受け取りください。」\n\n[purple]紫髪の少女[/purple]に礼を述べて、霊薬を受け取った。少し歩を進めた後に、「この地獄から、私を救い出して……」と、かすかにつぶやく声が聞こえた。",
   "MOKOUMOD-THE_MEDICINE_SELLER.pages.BUY_CASE.description": "「薬箱ですか？予備の小さい物が1つ在ります。商売道具ですけど、お金を少しもらえればお譲りしますよ。ここで誰かとすれ違うなんて、運が良いことですし。」\n\n[purple]紫髪の少女[/purple]に礼を述べて、小さな薬箱を受け取った。少し歩を進めた後に、「この地獄から、私を救い出して……」と、かすかにつぶやく声が聞こえた。",
+
   "MOKOUMOD-DANMAKU_TIME.title": "弾幕時間",
   "MOKOUMOD-DANMAKU_TIME.pages.INITIAL.description": "晴れたある午後、少し離れたところで、2人の少女が楽しそうにおしゃべりしているのがふと目に留まった。あなたに気づいた、[red]紅衣の女性[/red]が、手招きしている。\n\n「「弾幕ごっこ」って聞いたことはあるかな。戦闘とはまた違って、自分の戦闘技術の優雅さや美しさを重視していて、人を傷つけ辛いんだ。」[blue]青衣の女性[/blue]も笑顔でそれに続く。\n\n「ちょうど今始めようとしていたところなのだ。興味があるなら、参加してみないか？」[red]紅衣の女性[/red]も期待を込めてウィンクしている。\n\n「無理にとは言わないわ。ただ見ているだけでも飽きないものだもの。」",
   "MOKOUMOD-DANMAKU_TIME.pages.INITIAL.options.TALK.title": "観戦する",
