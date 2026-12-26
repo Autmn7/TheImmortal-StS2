@@ -16,6 +16,7 @@
   "MOKOUMOD-THE_MEDICINE_SELLER.pages.INITIAL.options.BUY_CASE.description": "支付[red]{BuyCaseCost}[/red][gold]金币[/gold]。获得[blue]{PotionSlots}[/blue]个药水栏位。",
   "MOKOUMOD-THE_MEDICINE_SELLER.pages.ACCEPT_ELIXIR.description": "“这是师傅大人亲手制作的灵药。本来是准备拿去卖的，在这种地方也不会有人买吧。请收下吧。”\n\n你向[purple]紫发少女[/purple]道谢，收下了灵药。走出不远后，你听到她小声嘟囔，“谁来救我离开这个鬼地方……”",
   "MOKOUMOD-THE_MEDICINE_SELLER.pages.BUY_CASE.description": "“药箱吗？我倒是有一个小的多余的，便宜卖给你好了。在这种地方能见到人都已经是万幸了。”\n\n你向[purple]紫发少女[/purple]道谢，收下了小药箱。走出不远后，你听到她小声嘟囔，“谁来救我离开这个鬼地方……”",
+
   "MOKOUMOD-DANMAKU_TIME.title": "弹幕时间",
   "MOKOUMOD-DANMAKU_TIME.pages.INITIAL.description": "阳光明媚的午后，不远处的两位少女正在谈笑。看到了你，[red]飒气少女[/red]招手邀请你过来。\n\n“你听说过‘弹幕对决’吗？和正常的战斗不太一样，更注重招式的华丽，通常也不会致命。”[blue]知性少女[/blue]微笑着解释道。\n\n“我们正准备来一场，要加入吗？”[red]飒气少女[/red]满含期待地眨了眨眼。\n\n“不用勉强自己，观战也是没关系的哦。”",
   "MOKOUMOD-DANMAKU_TIME.pages.INITIAL.options.TALK.title": "观战",

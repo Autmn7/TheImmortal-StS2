@@ -1,0 +1,245 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[sub_resource type="Shader" id="Shader_mokou"]
+code = "shader_type canvas_item;
+
+// Mokou transition: a spark cuts the screen, the two halves rip apart and
+// burn away, fire wings open and sweep over the screen, then black.
+// The game drives threshold from 0 to 1.
+
+uniform float threshold : hint_range(0,1);
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
+
+uniform float tear_angle = 1.15;     // radians, slope of the rip
+uniform float tear_width = 0.34;     // gap in screen heights. 0 = halves do not move
+uniform float jaggedness = 0.055;    // how ragged the torn edge is
+uniform float flame_length = 0.17;
+uniform float wing_strength = 1.0;   // 0 = no fire wings
+uniform float flame_seconds = 1.8;   // flame animation length; match the transition length
+uniform vec4 fire_hot : source_color = vec4(1.0, 0.93, 0.68, 1.0);
+uniform vec4 fire_mid : source_color = vec4(1.0, 0.45, 0.04, 1.0);
+uniform vec4 fire_deep : source_color = vec4(0.66, 0.05, 0.02, 1.0);
+
+// Whole-number hash. Do not swap in a fract() or sin() hash: some GPU compilers
+// round float maths differently from pixel to pixel, which cuts the noise into patches.
+float hash(vec2 p) {
+    uvec2 q = uvec2(ivec2(floor(p + 0.5)));
+    uint h = (q.x * 1597334673u) ^ (q.y * 3812015801u);
+    h *= 1597334673u;
+    h ^= h >> 16u;
+    return float(h >> 8u) * (1.0 / 16777216.0);
+}
+
+float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = p - i;
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * noise(p);
+        p = p * 2.03 + vec2(1.7, 9.2);
+        a *= 0.5;
+    }
+    return v;
+}
+
+float phase(float t, float a, float b) {
+    return clamp((t - a) / (b - a), 0.0, 1.0);
+}
+
+vec3 fire_ramp(float x) {
+    vec3 c = fire_deep.rgb * smoothstep(0.02, 0.36, x);
+    c = mix(c, fire_mid.rgb, smoothstep(0.34, 0.68, x));
+    return mix(c, fire_hot.rgb, smoothstep(0.72, 1.0, x));
+}
+
+// rising sparks on a jittered grid
+float sparks(vec2 p, float scale, float speed, float seed, float amount, float clock) {
+    vec2 g = p * scale;
+    g.y += clock * speed;
+    g.x += sin(g.y * 0.9 + seed) * 0.35;
+    vec2 id = floor(g);
+    float r = hash(id + seed);
+    if (r > amount) {
+        return 0.0;
+    }
+    vec2 c = vec2(hash(id + seed + 11.3), hash(id + seed + 27.1)) * 0.5 - 0.25;
+    float size = 0.05 + 0.09 * hash(id + seed + 5.0);
+    float m = length((fract(g) - 0.5 - c) * vec2(1.7, 0.8));
+    float flicker = 0.65 + 0.35 * sin(clock * 14.0 + r * 90.0);
+    return (1.0 - smoothstep(0.0, size, m)) * flicker;
+}
+
+// one pair of feathered flame wings, mirrored around the centre line
+float wings(vec2 p, float grow, float lift, float clock) {
+    vec2 w = vec2(abs(p.x), 0.10 - p.y);
+    w += (vec2(noise(p * 11.0 + vec2(0.0, clock * 4.0)),
+               noise(p * 11.0 + vec2(5.0, clock * 3.3))) - 0.5) * 0.065;
+    w.x = max(w.x, 0.0);     // the wobble can push it below zero at the centre
+    float u = w.x / (0.86 * grow);
+    if (u > 1.0) {
+        return 0.0;
+    }
+    float lick = noise(vec2(w.x * 22.0 / grow, w.y * 9.0 - clock * 7.0));
+    float lead = grow * lift * sin(u * 2.25) + 0.015 + lick * lick * lick * 0.11 * grow;
+    float depth = lead - w.y;
+    float len = grow * mix(0.10, 0.52, sqrt(u)) * (1.0 - 0.55 * smoothstep(0.82, 1.0, u));
+    float blade = (w.x - depth * 0.62) * 12.5 / grow;
+    float feather = 0.5 - 0.5 * cos(6.28318 * blade);
+    float tip = len * (0.58 + 0.42 * feather);
+    float body = smoothstep(-0.025, 0.012, depth) * (1.0 - smoothstep(tip * 0.5, tip + 0.001, depth));
+    float heat = 1.0 - 0.62 * clamp(depth / len, 0.0, 1.0);
+    return body * heat * (0.86 + 0.14 * feather) * (1.0 - smoothstep(0.93, 1.0, u));
+}
+
+void fragment() {
+    float t = threshold;
+    // not TIME: after a long session it is so large that the noise breaks into streaks
+    float clock = threshold * flame_seconds;
+    float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+    vec2 p = (SCREEN_UV - 0.5) * vec2(aspect, 1.0);
+
+    // impact shake the moment the screen rips
+    float hit = step(0.125, t) * exp(-(t - 0.125) * 22.0);
+    vec2 ps = p + (vec2(noise(vec2(t * 95.0, 1.0)), noise(vec2(t * 95.0, 7.0))) - 0.5) * 0.05 * hit;
+
+    // tear coordinates: s runs along the rip, q runs across it
+    vec2 along = vec2(-cos(tear_angle), sin(tear_angle));
+    vec2 across = vec2(sin(tear_angle), cos(tear_angle));
+    float s = dot(ps, along);
+    float q = dot(ps, across)
+            - jaggedness * (fbm(vec2(s * 5.0, 3.1)) - 0.47) * 2.4
+            - jaggedness * 0.55 * (noise(vec2(s * 36.0, 8.0)) - 0.5);
+
+    float opening = smoothstep(0.125, 0.19, t) * 0.34 + pow(phase(t, 0.17, 0.62), 1.6) * 0.66;
+    float gap = 0.5 * tear_width * opening * (1.0 + 0.5 * clamp(s, -0.6, 0.6));
+    float edge = abs(q) - gap;                         // below 0 = inside the gap
+    // where this half came from. Sideways only, so no straight seams at top and bottom
+    float side = q < 0.0 ? -1.0 : 1.0;
+    vec2 slide = vec2(gap / across.x, 0.0);
+    vec2 src = ps - slide * side;
+
+    // burning front eats both halves, starting at the torn edges
+    float front = mix(-0.34, 1.30, pow(phase(t, 0.34, 0.86), 1.15));
+    // cross-fade the two halves' burn noise inside the gap, so no seam down the middle
+    float blend = smoothstep(-max(gap, 0.004), max(gap, 0.004), q);
+    float grain = mix(fbm((ps + slide) * 4.5), fbm((ps - slide) * 4.5), blend);
+    float fuel = edge * 0.85 + (grain - 0.47) * 0.85;
+    float dist = max(-edge, front - fuel);             // above 0 = already empty
+
+    float torn = step(0.125, t);
+
+    vec3 col = vec3(0.0);
+    float alpha = 0.0;
+
+    // flame field, used by the void and by the glow
+    vec2 warp = (vec2(noise(p * 6.0 + vec2(3.0, clock * 2.1)),
+                      noise(p * 6.0 + vec2(9.0, clock * 2.6))) - 0.5) * 0.11;
+    float turb = fbm(vec2((p.x + warp.x) * 9.0, (p.y + warp.y) * 5.0 + clock * 3.1));
+
+    if (torn > 0.5) {
+        if (dist > 0.0) {
+            // the void behind the screen
+            float reach = flame_length * (0.12 + 2.6 * turb * turb);
+            float flame = clamp(1.0 - dist / reach, 0.0, 1.0);
+            col = fire_ramp(flame * (0.55 + 0.95 * turb));
+            float low = smoothstep(-0.15, 0.55, p.y + warp.y * 2.0);
+            col += fire_deep.rgb * low * turb * turb * 1.1 * smoothstep(0.2, 0.55, t);
+            alpha = 1.0;
+        } else {
+            // what is left of the screen
+            float r = -dist;
+            float flick = 0.7 + 0.6 * noise(src * 26.0 + vec2(0.0, clock * 7.0));
+            float charred = 1.0 - smoothstep(0.006, 0.085, r);
+            vec3 glow = fire_mid.rgb * exp(-r / 0.022) * flick + fire_hot.rgb * exp(-r / 0.006);
+            if (tear_width > 0.001) {
+                vec2 uv = src / vec2(aspect, 1.0) + 0.5;
+                vec3 page = textureLod(screen_tex, uv, 0.0).rgb;
+                float warm = smoothstep(0.14, 0.6, t);
+                page = mix(page, page * vec3(1.08, 0.84, 0.70), warm);
+                col = page * (1.0 - 0.94 * charred) + glow;
+                alpha = 1.0;
+            } else {
+                alpha = clamp(max(charred, exp(-r / 0.022)), 0.0, 1.0);
+                col = glow / max(alpha, 0.001);
+            }
+        }
+    } else {
+        // a spark races down the screen and leaves a glowing cut
+        float head = mix(-0.64, 0.66, phase(t, 0.0, 0.11));
+        float lit = 1.0 - smoothstep(head - 0.02, head + 0.02, s);
+        float grow = 0.6 + 2.0 * smoothstep(0.08, 0.125, t);
+        float core = exp(-abs(q) / (0.0035 * grow));
+        float halo = exp(-abs(q) / (0.022 * grow));
+        float spark = exp(-length(vec2((s - head) * 0.6, q)) / 0.022);
+        float a = lit * (core + 0.6 * halo * (0.5 + turb)) + spark * 1.3;
+        a *= smoothstep(0.0, 0.012, t);
+        col = fire_ramp(clamp(0.34 + lit * core * 0.7 + spark, 0.0, 1.0));
+        alpha = clamp(a, 0.0, 1.0);
+    }
+
+    // fire wings
+    // they unfold raised, beat down, then sweep over the whole screen
+    float wing_on = smoothstep(0.60, 0.68, t) * wing_strength;
+    if (wing_on > 0.0) {
+        float k = phase(t, 0.60, 0.77);
+        float rush = pow(phase(t, 0.81, 0.97), 2.0);
+        float grow = mix(0.30, 1.0, 1.0 - pow(1.0 - k, 3.0)) + 1.7 * rush;
+        float lift = mix(0.66, 0.30, smoothstep(0.68, 0.84, t));
+        float v = wings(ps - vec2(0.0, 0.10 * rush), grow, lift, clock);
+        float core = exp(-length((ps - vec2(0.0, 0.06)) * vec2(3.4, 1.0)) * 11.0);
+        float shape = clamp((v * (0.72 + 0.75 * turb) + core) * wing_on, 0.0, 1.0);
+        // the rush ends as one sheet of fire
+        float wash = wing_strength * (0.12 + 1.3 * turb);
+        float light = clamp(mix(shape, wash, smoothstep(0.84, 0.92, t)), 0.0, 1.0);
+        col = mix(col, max(col, fire_ramp(light)), smoothstep(0.02, 0.22, light));
+        alpha = max(alpha, smoothstep(0.02, 0.3, light));
+    }
+
+    // loose sparks
+    float amount = smoothstep(0.13, 0.3, t) * (1.0 - smoothstep(0.91, 0.99, t));
+    if (amount > 0.0) {
+        float e = sparks(p, 13.0, 5.0, 1.0, 0.28 * amount, clock)
+                + sparks(p, 17.0, 6.5, 2.0, 0.22 * amount, clock)
+                + sparks(p, 30.0, 9.0, 3.0, 0.14 * amount, clock);
+        e = clamp(e, 0.0, 1.0);
+        // no sparks over the brightest fire, where they would show as faint dark ovals
+        e *= 1.0 - smoothstep(0.5, 0.8, col.g) * smoothstep(0.85, 0.95, col.r);
+        col = mix(col, mix(fire_mid.rgb, fire_hot.rgb, e), e);
+        alpha = max(alpha, e);
+    }
+
+    // flash on the rip
+    float flash = hit * exp(-abs(q) * 3.2) * 0.9;
+    col = mix(col, fire_hot.rgb, flash);
+    alpha = max(alpha, flash);
+
+    // end on solid black: darkness climbs from the bottom behind the last flames
+    float climb = mix(0.95, -1.05, phase(t, 0.905, 0.995));
+    float dark = smoothstep(-0.06, 0.20, p.y + (turb - 0.45) * 0.75 - climb);
+    dark = max(dark, smoothstep(0.985, 0.998, t));
+    col *= pow(vec3(1.0 - dark), vec3(0.6, 1.9, 3.5));    // cools through orange and red
+    alpha = max(alpha, dark);
+    COLOR = vec4(col, alpha);
+}
+"
+
+[resource]
+resource_local_to_scene = true
+shader = SubResource("Shader_mokou")
+shader_parameter/threshold = 0.0
+shader_parameter/tear_angle = 1.15
+shader_parameter/tear_width = 0.34
+shader_parameter/jaggedness = 0.055
+shader_parameter/flame_length = 0.17
+shader_parameter/wing_strength = 1.0
+shader_parameter/flame_seconds = 1.8
+shader_parameter/fire_hot = Color(1, 0.93, 0.68, 1)
+shader_parameter/fire_mid = Color(1, 0.45, 0.04, 1)
+shader_parameter/fire_deep = Color(0.66, 0.05, 0.02, 1)
