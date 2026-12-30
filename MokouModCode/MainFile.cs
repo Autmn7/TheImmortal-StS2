@@ -411,7 +411,7 @@ public partial class MainFile : Node
         private const float Seconds = 1.8f; // total length; raise it to go slower
 
         // __1 is FadeOut's second argument: the path of the transition material
-        private static void Prefix(ref float time, string __1)
+        private static void Prefix(ref float time, string? __1)
         {
             if (__1 != null && __1.EndsWith("mokou_transition_mat.tres"))
                 time = Seconds;

@@ -58,6 +58,7 @@ public class MokouMod : PlaceholderCharacterModel
 
     public override Color NameColor => Color;
     public override Color DreadNameColor => Color;
+    public override Color DialogueColor => new("#aa1e00");
     public override Color EnergyLabelOutlineColor => new("#8b0000");
     public override Color MapDrawingColor => Color;
     public override CharacterGender Gender => CharacterGender.Feminine;
